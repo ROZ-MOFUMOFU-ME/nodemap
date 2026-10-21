@@ -77,8 +77,11 @@ const siteConfig: SiteConfig = {
     tileUrl: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    // Dark-mode tiles (CARTO Dark Matter). Switched automatically with the theme toggle.
-    tileUrlDark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    // Dark-mode tiles (CARTO Dark Matter), switched automatically with the theme toggle.
+    // CARTO basemaps require a free API key (https://carto.com/basemaps/apikey): put it in
+    // .env as VITE_CARTO_API_KEY and it replaces `{key}` at build time. Without a key the
+    // light tiles above are reused and darkened with a CSS filter (src/index.css).
+    tileUrlDark: 'https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key={key}',
     attributionDark:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     // Map marker pin. To use your OWN pin, set `iconUrl` to any image URL or an

@@ -38,3 +38,9 @@ body {
 .dark .leaflet-container {
   background: #1a1a1a;
 }
+
+/* Dark mode without a CARTO API key: the light OpenStreetMap tiles are reused and darkened
+   with a filter. Applied to the tile layer only, so markers and popups keep their colours. */
+.dark .tiles-dark-filter {
+  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+}

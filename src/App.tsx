@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
 import { Icon } from 'leaflet'
 import config from '../site.config'
+import { resolveTileLayer } from './tiles'
 
 // Build the marker icon once from the shared config. Using an explicit icon also
 // avoids react-leaflet's broken default marker under bundlers (its PNGs don't resolve).
@@ -27,6 +28,9 @@ interface PeerLocationsResponse {
   locations: NodeLocation[]
   lastUpdated: string | null
 }
+
+// Optional CARTO basemaps API key for the dark-mode tiles (from .env, baked in at build time).
+const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
 
 type Theme = 'light' | 'dark'
 
@@ -73,6 +77,7 @@ function App() {
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
 
   const { footer } = config
+  const tiles = resolveTileLayer(theme === 'dark', cartoApiKey)
 
   const boxClass =
     'm-2.5 overflow-x-auto rounded border border-neutral-300 bg-white text-center dark:border-neutral-700 dark:bg-neutral-800'
@@ -103,8 +108,9 @@ function App() {
           >
             <TileLayer
               key={theme}
-              url={theme === 'dark' ? config.map.tileUrlDark : config.map.tileUrl}
-              attribution={theme === 'dark' ? config.map.attributionDark : config.map.attribution}
+              url={tiles.url}
+              attribution={tiles.attribution}
+              className={tiles.className}
             />
             {locations.map((loc, i) => {
               const coords = loc.location
