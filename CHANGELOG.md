@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-10-22
+
+### Fixed
+
+- Dark-mode map tiles: CARTO basemaps require an API key since September 2026 and serve
+  "API key required" watermark tiles without one, which blanked the dark map. The dark tile
+  URL (`site.config.ts` → `map.tileUrlDark`) now takes a free key through the new
+  `VITE_CARTO_API_KEY` env var (read at build time); without a key, dark mode darkens the
+  OpenStreetMap tiles with a CSS filter instead of showing the watermark.
+
+### Changed
+
+- Requires **Node.js 22.12+** (Node 20 is end-of-life). CI runs on Node 22 / 24 / 26 with
+  `actions/checkout@v7` and `actions/setup-node@v7`.
+- Updated all dependencies to their latest releases: Vitest 5, @types/node 26, React 19.3,
+  Vite 8.3, ESLint 10.13, typescript-eslint 8.72, Express 5.3, Tailwind CSS 4.3.3, tsx 4.23,
+  Prettier 3.9 and the rest. TypeScript stays on 6.x until typescript-eslint supports
+  TypeScript 7.
+- `sample.env` now lists `DNS_SERVERS` and `VITE_CARTO_API_KEY`.
+
 ## [0.5.0] - 2026-06-13
 
 First stable release of the modernised stack.
@@ -41,4 +61,5 @@ First stable release of the modernised stack.
 - Dark mode now paints the whole viewport, not just the centred container — wide screens are
   no longer white at the sides.
 
+[0.5.1]: https://github.com/ROZ-MOFUMOFU-ME/nodemap/releases/tag/v0.5.1
 [0.5.0]: https://github.com/ROZ-MOFUMOFU-ME/nodemap/releases/tag/v0.5.0
