@@ -12,11 +12,11 @@ build step.
 ## Layout
 
 - `server.ts` — the Express API (peer info, geolocation, reverse DNS). Run with `tsx`.
-- `src/` — the React client (`main.tsx`, `App.tsx`, `index.css`).
+- `src/` — the React client (`main.tsx`, `App.tsx`, `index.css`, `tiles.ts`).
 - `site.config.ts` — the single source of user-editable config, shared by server and client
   (headings, table columns, map, footer, and `dnsOverrides`). Change text/branding here, not
   in the components.
-- `test/` — Vitest + supertest tests (`server.test.ts`, `mockData.ts`).
+- `test/` — Vitest + supertest tests (`server.test.ts`, `tiles.test.ts`, `mockData.ts`).
 
 ## Commands
 
@@ -43,7 +43,8 @@ npm run format:check && npm run typecheck && npm run lint && npm test && npm run
 ## Configuration (`.env`)
 
 `DAEMON_RPC_HOST` / `PORT` / `USERNAME` / `PASSWORD` / `SSL` / `TIMEOUT`, `IPINFO_TOKEN`,
-`DNS_SERVERS`, `CACHE_REFRESH_INTERVAL`, `PORT`, `VITE_DEV_PORT`. See the README for details.
+`DNS_SERVERS`, `CACHE_REFRESH_INTERVAL`, `PORT`, `VITE_DEV_PORT`, and `VITE_CARTO_API_KEY`
+(client-side; Vite bakes it into the bundle at build time). See the README for details.
 
 ## Implementation notes / gotchas
 
@@ -59,8 +60,18 @@ npm run format:check && npm run typecheck && npm run lint && npm test && npm run
   `html` itself carries the themed background so the whole viewport — not just the centred
   container — follows the theme.
 - Peer lookups run with bounded concurrency to avoid overwhelming the resolver.
+- **Dark map tiles need a CARTO API key.** CARTO basemaps (`basemaps.cartocdn.com`) require a
+  key since September 2026 and serve an "API key required" watermark without one.
+  `resolveTileLayer` (`src/tiles.ts`) fills `{key}` in `map.tileUrlDark` from
+  `VITE_CARTO_API_KEY`; with no key it reuses the light OSM tiles plus the `tiles-dark-filter`
+  CSS filter. Read `import.meta.env` only under `src/` — `site.config.ts` is also imported by
+  the server under tsx, where `import.meta.env` is undefined.
+- **TypeScript stays on 6.x** until typescript-eslint supports TypeScript 7 (the native
+  compiler; its peer range is currently `<6.1.0`). Don't bump `typescript` to 7 just because
+  `npm outdated` lists it.
 
 ## CI
 
-GitHub Actions (`.github/workflows/node.js.yml`) runs the gate on Node 20 / 22 / 24. CircleCI
-has been removed — do not reintroduce it.
+GitHub Actions (`.github/workflows/node.js.yml`) runs the gate on Node 22 / 24 / 26 (Node 20 is
+end-of-life and unsupported — Vitest 5 needs 22.12+). CircleCI has been removed — do not
+reintroduce it.

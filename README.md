@@ -16,7 +16,8 @@ This project provides a web application for displaying information about cryptoc
 ## Features
 
 - Visual representation of coin nodes on an OpenStreetMap.
-- Light / dark mode toggle (remembers your choice).
+- Light / dark mode toggle (remembers your choice) with dark map tiles — CARTO Dark Matter
+  with a free API key, or CSS-darkened OpenStreetMap tiles without one.
 - Reverse-DNS hostnames with a public-resolver fallback for IPv6 (`ip6.arpa`), plus
   per-address PTR overrides — all configurable in `site.config.ts`.
 - Node data will be cached for 60 minutes.
@@ -32,10 +33,12 @@ This project provides a web application for displaying information about cryptoc
 
 Before you begin, ensure you have met the following requirements:
 
-- You have installed Node.js 20+ and npm 10+.
+- You have installed Node.js 22.12+ and npm 10+.
 - You have a basic understanding of JavaScript and Node.js.
 - You have a cryptocurrency daemon node can accessible via RPC.
 - You have a IPinfo.io token or something else.
+- (Optional) A free [CARTO basemaps API key](https://carto.com/basemaps/apikey) for the
+  dark-mode map tiles.
 - You have a Reverse Proxy and web server. (Recommend Nginx)
 
 ## Installing Node Map
@@ -67,6 +70,13 @@ To install Node Map, follow these steps:
 
    # IPinfo.io token
    IPINFO_TOKEN=your_ipinfo_token
+
+   # CARTO basemaps API key (optional) for the dark-mode map tiles. Free for
+   # non-commercial use: https://carto.com/basemaps/apikey (CARTO watermarks tiles
+   # requested without one). Leave empty to darken the OpenStreetMap tiles with a
+   # CSS filter instead. Read by Vite at build time: re-run `npm run build` after
+   # changing it.
+   VITE_CARTO_API_KEY=
 
    # Reverse-DNS resolvers (comma-separated). Many hosts cannot answer IPv6 PTR
    # (ip6.arpa) queries, so reverse lookups fall back to these public resolvers.
