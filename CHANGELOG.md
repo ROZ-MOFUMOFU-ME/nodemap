@@ -23,6 +23,18 @@ All notable changes to this project are documented in this file. The format is b
 - `map.marker` in `site.config.ts` accepts optional `shadowUrl`, `shadowSize` and
   `shadowAnchor`, for pins drawn in the classic Leaflet shape with its shadow.
 
+### Security
+
+- body-parser 2.4.0 (through Express): fixes a denial of service with trailing bytes after a
+  compressed request body (GHSA-27r3-jxmh-p828). cross-spawn 7.1.2 (development only): fixes
+  argument injection on Windows (GHSA-m6qr-m48x-3xhh).
+
+### Changed
+
+- Updated the dependencies within their ranges: Vite 8.4, Vitest 5.1, ESLint 10.16,
+  typescript-eslint 8.75, Prettier 3.10, Tailwind CSS 4.3.5, @vitejs/plugin-react 6.3 and the
+  rest. TypeScript stays on 6.x.
+
 ## [0.5.1] - 2026-10-22
 
 ### Fixed
