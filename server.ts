@@ -20,6 +20,8 @@ interface PeerInfo {
   subver: string
   version: string | number
   startingheight: number
+  /** true for a connection the peer opened to us (its port is then an ephemeral one). */
+  inbound?: boolean
 }
 
 interface LocalAddress {
@@ -29,6 +31,8 @@ interface LocalAddress {
 
 interface NetworkInfo {
   subversion?: string
+  /** Old daemons without getnetworkinfo: getinfo's version ("v0.8.9.9-95338c8-dirty" or 80600). */
+  buildVersion?: string | number
   protocolversion?: string | number
   localaddresses: LocalAddress[]
 }
@@ -217,11 +221,14 @@ async function fetchNetworkInfo(): Promise<NetworkInfo> {
 
     // Fall back to the legacy getinfo call.
     try {
-      const info = await rpcCall<{ version?: string; protocolversion?: number; ip?: string }>(
-        'getinfo',
-      )
+      const info = await rpcCall<{
+        version?: string | number
+        protocolversion?: number
+        ip?: string
+      }>('getinfo')
       return {
-        subversion: info?.version,
+        // getinfo has only the build version, not the user agent peers see; see ownUserAgent().
+        buildVersion: info?.version,
         protocolversion: info?.protocolversion,
         localaddresses: [
           { address: info?.ip ?? '', port: Number(process.env.DAEMON_RPC_PORT) || 8876 },
@@ -416,6 +423,65 @@ function formatOrg(org: string | undefined): { name: string; number: string } {
 }
 
 // ----------------------------------------------------------------------------
+// Peers: one entry per node, and our own user agent
+// ----------------------------------------------------------------------------
+
+// getpeerinfo lists connections, not nodes: one node shows up several times when it has an
+// outbound connection from us (to its P2P port) and inbound ones to us (from ephemeral ports),
+// or after reconnecting. Keep one entry per address — the outbound connection if there is one,
+// otherwise the newest (highest starting height) — and drop connections to our own addresses,
+// which the local entry already shows.
+function uniquePeers(peers: PeerInfo[], ownAddresses: string[] = []): PeerInfo[] {
+  const own = new Set(ownAddresses.map((addr) => normalizeIp(extractIp(addr))))
+  // outbound (port = the node's P2P port) > unknown (old daemons lack "inbound") > inbound
+  const direction = (p: PeerInfo): number => (p.inbound === false ? 2 : p.inbound ? 0 : 1)
+  const better = (a: PeerInfo, b: PeerInfo): boolean =>
+    direction(a) !== direction(b)
+      ? direction(a) > direction(b)
+      : (a.startingheight ?? 0) > (b.startingheight ?? 0)
+  const byAddress = new Map<string, PeerInfo>()
+  for (const peer of peers) {
+    const key = normalizeIp(extractIp(peer.addr))
+    if (own.has(key)) continue
+    const kept = byAddress.get(key)
+    if (!kept || better(peer, kept)) byAddress.set(key, peer)
+  }
+  return [...byAddress.values()]
+}
+
+// "v0.8.9.9-95338c8-dirty" -> "0.8.9.9"; 80600 (CLIENT_VERSION) -> "0.8.6".
+function plainVersion(version: string | number): string {
+  if (typeof version === 'number') {
+    const parts = [
+      Math.floor(version / 1000000),
+      Math.floor(version / 10000) % 100,
+      Math.floor(version / 100) % 100,
+    ]
+    if (version % 100) parts.push(version % 100)
+    return parts.join('.')
+  }
+  return version.trim().replace(/^v/i, '').split(/[-\s]/)[0]
+}
+
+// The user agent to show for our own node. getnetworkinfo gives it directly. Old daemons only
+// have getinfo, whose version is the build string ("v0.8.9.9-95338c8-dirty"), not the user
+// agent peers see ("/Antenna:0.8.9.9/"); take the client name from a peer that announces the
+// same version, or else show the version without the build suffix.
+function ownUserAgent(networkInfo: NetworkInfo, peers: PeerInfo[]): string {
+  if (networkInfo.subversion) return networkInfo.subversion
+  if (networkInfo.buildVersion === undefined || networkInfo.buildVersion === '') return ''
+  const version = plainVersion(networkInfo.buildVersion)
+  if (!version) return String(networkInfo.buildVersion)
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const sameVersion = new RegExp(`^/([^/:]+):${escaped}(?:\\([^)]*\\))?/$`)
+  for (const peer of peers) {
+    const match = sameVersion.exec(peer.subver ?? '')
+    if (match) return `/${match[1]}:${version}/`
+  }
+  return `v${version}`
+}
+
+// ----------------------------------------------------------------------------
 // Data refresh
 // ----------------------------------------------------------------------------
 
@@ -455,8 +521,10 @@ async function updatePeerLocations(): Promise<void> {
       return
     }
 
+    const ownAddresses = networkInfo.localaddresses.map((addr) => addr.address)
+    const selfAgent = ownUserAgent(networkInfo, peers)
     const peerLocations = await mapWithConcurrency(
-      peers,
+      uniquePeers(peers, ownAddresses),
       PEER_LOOKUP_CONCURRENCY,
       async (peer): Promise<NodeLocation | null> => {
         const fullAddr = peer.addr
@@ -485,7 +553,13 @@ async function updatePeerLocations(): Promise<void> {
     )
 
     const localAddresses = await mapWithConcurrency(
-      networkInfo.localaddresses,
+      // getnetworkinfo may list an address once per port: show it once.
+      networkInfo.localaddresses.filter(
+        (addr, i, all) =>
+          all.findIndex(
+            (a) => normalizeIp(extractIp(a.address)) === normalizeIp(extractIp(addr.address)),
+          ) === i,
+      ),
       PEER_LOOKUP_CONCURRENCY,
       async (addr): Promise<NodeLocation | null> => {
         const fullAddr = addr.address.includes(':')
@@ -504,7 +578,7 @@ async function updatePeerLocations(): Promise<void> {
         return {
           ip: fullAddr,
           dnsHostname: hostname,
-          userAgent: `${networkInfo.subversion}<br><span class="text-light">${networkInfo.protocolversion}</span>`,
+          userAgent: `${selfAgent}<br><span class="text-light">${networkInfo.protocolversion}</span>`,
           blockHeight: `${miningInfo.blocks}<br><span class="text-light">blocks</span>`,
           location: geoInfo.loc ? geoInfo.loc.split(',') : '',
           country: `${geoInfo.country}<br><span class="text-light">${geoInfo.timezone}</span>`,
@@ -612,4 +686,6 @@ export {
   extractIp,
   reverseDnsLookup,
   updatePeerLocations,
+  uniquePeers,
+  ownUserAgent,
 }

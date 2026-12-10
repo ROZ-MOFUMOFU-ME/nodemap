@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import { app, extractIp, reverseDnsLookup, shutdownServer, updatePeerLocations } from '../server'
+import {
+  app,
+  extractIp,
+  ownUserAgent,
+  reverseDnsLookup,
+  shutdownServer,
+  uniquePeers,
+  updatePeerLocations,
+} from '../server'
 
 afterAll(async () => {
   await shutdownServer()
@@ -31,6 +39,15 @@ describe('GET /peer-locations reverse DNS', () => {
     const ipv6 = ips.find((ip) => ip.includes('2001:db8::1234'))
     expect(ipv6).toBeDefined()
     expect(ipv6).toContain('test-dns')
+  })
+
+  it('lists a node once even when getpeerinfo has several connections to it', async () => {
+    const res = await request(app).get('/peer-locations')
+    const ips: string[] = res.body.locations.map((loc: { ip: string }) => loc.ip)
+    expect(ips.filter((ip) => ip.includes('203.0.113.5'))).toHaveLength(1)
+    expect(ips.filter((ip) => /2001:db8::1234/i.test(ip))).toHaveLength(1)
+    // The outbound connection (the node's own P2P port) is the one kept.
+    expect(ips.find((ip) => ip.includes('203.0.113.5'))).toContain('203.0.113.5:8333')
   })
 
   it('appends the reverse-DNS hostname to IPv4 peers', async () => {
@@ -99,5 +116,77 @@ describe('extractIp', () => {
   it('returns an empty string for falsy input', () => {
     expect(extractIp('')).toBe('')
     expect(extractIp(undefined)).toBe('')
+  })
+})
+
+describe('uniquePeers', () => {
+  const peer = (addr: string, startingheight: number, inbound?: boolean) => ({
+    addr,
+    subver: '/Satoshi:0.21.0/',
+    version: 70016,
+    startingheight,
+    inbound,
+  })
+
+  it('keeps one entry per address, preferring the outbound connection', () => {
+    const peers = [peer('1.2.3.4:40000', 30, true), peer('1.2.3.4:8333', 10, false)]
+    expect(uniquePeers(peers)).toEqual([peers[1]])
+  })
+
+  it('prefers a connection of unknown direction (old daemons) over a known inbound one', () => {
+    const peers = [peer('1.2.3.4:40000', 30, true), peer('1.2.3.4:8333', 10)]
+    expect(uniquePeers(peers)).toEqual([peers[1]])
+  })
+
+  it('otherwise keeps the newest connection (highest starting height)', () => {
+    const peers = [peer('1.2.3.4:40000', 10, true), peer('1.2.3.4:40001', 20, true)]
+    expect(uniquePeers(peers)).toEqual([peers[1]])
+  })
+
+  it('treats IPv6 spellings of one address as the same node', () => {
+    const peers = [peer('[2001:db8::1]:8333', 10), peer('[2001:DB8:0:0::1]:40000', 20)]
+    expect(uniquePeers(peers)).toHaveLength(1)
+  })
+
+  it('keeps the order of first appearance and distinct nodes', () => {
+    const peers = [peer('5.6.7.8:8333', 1), peer('1.2.3.4:8333', 1), peer('5.6.7.8:40000', 2)]
+    expect(uniquePeers(peers).map((p) => p.addr)).toEqual(['5.6.7.8:40000', '1.2.3.4:8333'])
+  })
+
+  it('drops connections to our own addresses (the local entry shows them)', () => {
+    const peers = [peer('1.2.3.4:8333', 1), peer('[2001:db8::1]:8333', 1)]
+    expect(uniquePeers(peers, ['1.2.3.4']).map((p) => p.addr)).toEqual(['[2001:db8::1]:8333'])
+    expect(uniquePeers(peers, ['2001:DB8::1']).map((p) => p.addr)).toEqual(['1.2.3.4:8333'])
+  })
+})
+
+describe('ownUserAgent', () => {
+  const peers = [
+    { addr: '1.2.3.4:7586', subver: '/Antenna:0.8.9.9/', version: 60007, startingheight: 1 },
+    { addr: '5.6.7.8:8333', subver: '/Satoshi:0.8.6(comment)/', version: 70001, startingheight: 1 },
+  ]
+  const info = (extra: object) => ({ localaddresses: [], ...extra })
+
+  it('uses getnetworkinfo’s subversion as is', () => {
+    expect(ownUserAgent(info({ subversion: '/Satoshi:27.0.0/' }), peers)).toBe('/Satoshi:27.0.0/')
+  })
+
+  it('rebuilds the user agent from a peer on the same version (getinfo build string)', () => {
+    expect(ownUserAgent(info({ buildVersion: 'v0.8.9.9-95338c8-dirty' }), peers)).toBe(
+      '/Antenna:0.8.9.9/',
+    )
+  })
+
+  it('reads a numeric getinfo version (CLIENT_VERSION) too', () => {
+    expect(ownUserAgent(info({ buildVersion: 80600 }), peers)).toBe('/Satoshi:0.8.6/')
+  })
+
+  it('without a peer on the same version, shows the version without the build suffix', () => {
+    expect(ownUserAgent(info({ buildVersion: 'v0.9.1.0-abc1234-dirty' }), peers)).toBe('v0.9.1.0')
+  })
+
+  it('does not treat dots in the version as wildcards', () => {
+    const other = [{ ...peers[0], subver: '/Antenna:0x8x9x9/' }]
+    expect(ownUserAgent(info({ buildVersion: 'v0.8.9.9' }), other)).toBe('v0.8.9.9')
   })
 })

@@ -19,6 +19,23 @@ const mockData = {
       subver: '/Satoshi:0.21.0/',
       version: '70016',
       startingheight: 123458,
+      inbound: false,
+    },
+    {
+      // The same node again, connected to us from an ephemeral port: one row only.
+      addr: '203.0.113.5:50123',
+      subver: '/Satoshi:0.21.0/',
+      version: '70016',
+      startingheight: 123460,
+      inbound: true,
+    },
+    {
+      // The IPv6 node above again, from an ephemeral port: one row only.
+      addr: '[2001:db8::1234]:50124',
+      subver: '/Satoshi:0.21.0/',
+      version: '70016',
+      startingheight: 123461,
+      inbound: true,
     },
   ],
   networkInfo: {

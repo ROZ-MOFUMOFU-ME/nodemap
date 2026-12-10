@@ -37,6 +37,10 @@ export interface SiteConfig {
       iconSize: [number, number]
       iconAnchor: [number, number]
       popupAnchor: [number, number]
+      /** Optional shadow image drawn under the pin (e.g. Leaflet's marker-shadow.png). */
+      shadowUrl?: string
+      shadowSize?: [number, number]
+      shadowAnchor?: [number, number]
     }
   }
   footer: {
@@ -87,6 +91,10 @@ const siteConfig: SiteConfig = {
     // Map marker pin. To use your OWN pin, set `iconUrl` to any image URL or an
     // inline SVG/PNG data URI. `iconAnchor` is the pixel that sits exactly on the
     // coordinate (here the tip of the pin); `popupAnchor` is the popup offset from it.
+    // A pin drawn in Leaflet's classic 25x41 shape (e.g. a coin logo on a pin) fits with
+    // iconSize [25, 41], iconAnchor [12, 41], popupAnchor [1, -34], plus Leaflet's shadow:
+    // shadowUrl 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+    // shadowSize [41, 41] (the shadow is anchored like the icon unless shadowAnchor is set).
     marker: {
       iconUrl:
         'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"%3E%3Cpath fill="%232563eb" d="M12 0C5.373 0 0 5.373 0 12c0 8.4 12 20 12 20s12-11.6 12-20C24 5.373 18.627 0 12 0z"/%3E%3Ccircle cx="12" cy="12" r="5" fill="%23fff"/%3E%3C/svg%3E',

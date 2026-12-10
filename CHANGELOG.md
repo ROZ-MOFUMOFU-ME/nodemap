@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Peers are listed once per node. `getpeerinfo` returns one row per connection, so a node with
+  both an outbound and an inbound connection (or one that had just reconnected) was counted and
+  shown several times. Rows are now grouped by IP address, keeping the outbound connection (its
+  port is the node's P2P port), otherwise the one with the highest starting height. Connections
+  to the node's own addresses are left out, and each of its own addresses is shown once.
+- The local node's user agent on daemons without `getnetworkinfo`: the `getinfo` fallback showed
+  the build version (for example `v0.8.9.9-95338c8-dirty`) in place of a user agent. It now
+  shows `/Name:0.8.9.9/`, taking the client name from a peer that announces the same version,
+  or `v0.8.9.9` when no peer does.
+
+### Added
+
+- `map.marker` in `site.config.ts` accepts optional `shadowUrl`, `shadowSize` and
+  `shadowAnchor`, for pins drawn in the classic Leaflet shape with its shadow.
+
 ## [0.5.1] - 2026-10-22
 
 ### Fixed

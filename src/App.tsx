@@ -6,11 +6,19 @@ import { resolveTileLayer } from './tiles'
 
 // Build the marker icon once from the shared config. Using an explicit icon also
 // avoids react-leaflet's broken default marker under bundlers (its PNGs don't resolve).
+const { marker } = config.map
 const markerIcon = new Icon({
-  iconUrl: config.map.marker.iconUrl,
-  iconSize: config.map.marker.iconSize,
-  iconAnchor: config.map.marker.iconAnchor,
-  popupAnchor: config.map.marker.popupAnchor,
+  iconUrl: marker.iconUrl,
+  iconSize: marker.iconSize,
+  iconAnchor: marker.iconAnchor,
+  popupAnchor: marker.popupAnchor,
+  ...(marker.shadowUrl
+    ? {
+        shadowUrl: marker.shadowUrl,
+        shadowSize: marker.shadowSize,
+        shadowAnchor: marker.shadowAnchor,
+      }
+    : {}),
 })
 
 interface NodeLocation {
