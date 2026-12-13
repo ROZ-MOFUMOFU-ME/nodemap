@@ -37,6 +37,14 @@ const mockData = {
       startingheight: 123461,
       inbound: true,
     },
+    {
+      // A mining pool's block listener (node-stratum-pool) on another host: not a node, no row.
+      addr: '198.51.100.7:45678',
+      subver: '/node-stratum/',
+      version: '70015',
+      startingheight: 0,
+      inbound: true,
+    },
   ],
   networkInfo: {
     subversion: '/Satoshi:0.19.0.1/',

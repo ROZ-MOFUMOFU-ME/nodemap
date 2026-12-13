@@ -426,11 +426,18 @@ function formatOrg(org: string | undefined): { name: string; number: string } {
 // Peers: one entry per node, and our own user agent
 // ----------------------------------------------------------------------------
 
+// Connections that are not nodes. A mining pool built on node-stratum-pool (NOMP and its forks)
+// connects to the daemon's P2P port only to hear about new blocks: it announces itself as
+// "/node-stratum/" at height 0 and holds no chain. Listed, it would be a node "at 0 blocks"
+// wherever the pool runs on another host than the daemon.
+const NON_NODE_USER_AGENTS = new Set(['/node-stratum/'])
+
 // getpeerinfo lists connections, not nodes: one node shows up several times when it has an
 // outbound connection from us (to its P2P port) and inbound ones to us (from ephemeral ports),
 // or after reconnecting. Keep one entry per address — the outbound connection if there is one,
 // otherwise the newest (highest starting height) — and drop connections to our own addresses,
-// which the local entry already shows.
+// which the local entry already shows. Connections that are not nodes are left out before an
+// address picks its entry, so a node that shares its address with one keeps its row.
 function uniquePeers(peers: PeerInfo[], ownAddresses: string[] = []): PeerInfo[] {
   const own = new Set(ownAddresses.map((addr) => normalizeIp(extractIp(addr))))
   // outbound (port = the node's P2P port) > unknown (old daemons lack "inbound") > inbound
@@ -441,6 +448,7 @@ function uniquePeers(peers: PeerInfo[], ownAddresses: string[] = []): PeerInfo[]
       : (a.startingheight ?? 0) > (b.startingheight ?? 0)
   const byAddress = new Map<string, PeerInfo>()
   for (const peer of peers) {
+    if (NON_NODE_USER_AGENTS.has(peer.subver)) continue
     const key = normalizeIp(extractIp(peer.addr))
     if (own.has(key)) continue
     const kept = byAddress.get(key)

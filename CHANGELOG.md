@@ -13,6 +13,11 @@ All notable changes to this project are documented in this file. The format is b
   shown several times. Rows are now grouped by IP address, keeping the outbound connection (its
   port is the node's P2P port), otherwise the one with the highest starting height. Connections
   to the node's own addresses are left out, and each of its own addresses is shown once.
+- A mining pool's block listener is no longer listed as a node. Pools built on node-stratum-pool
+  (NOMP and its forks) connect to the daemon's P2P port to hear about new blocks; they announce
+  the user agent `/node-stratum/` at height 0 and hold no chain. Where the pool ran on another
+  host than the daemon, it was on the map as a node at 0 blocks. A node at the same address is
+  still listed.
 - The local node's user agent on daemons without `getnetworkinfo`: the `getinfo` fallback showed
   the build version (for example `v0.8.9.9-95338c8-dirty`) in place of a user agent. It now
   shows `/Name:0.8.9.9/`, taking the client name from a peer that announces the same version,

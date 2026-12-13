@@ -50,6 +50,14 @@ describe('GET /peer-locations reverse DNS', () => {
     expect(ips.find((ip) => ip.includes('203.0.113.5'))).toContain('203.0.113.5:8333')
   })
 
+  it('does not list a mining pool’s block listener as a node', async () => {
+    const res = await request(app).get('/peer-locations')
+    const rows: { ip: string; userAgent: string }[] = res.body.locations
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.some((row) => row.ip.includes('198.51.100.7'))).toBe(false)
+    expect(rows.some((row) => row.userAgent.includes('node-stratum'))).toBe(false)
+  })
+
   it('appends the reverse-DNS hostname to IPv4 peers', async () => {
     const res = await request(app).get('/peer-locations')
     const ips: string[] = res.body.locations.map((loc: { ip: string }) => loc.ip)
@@ -151,6 +159,25 @@ describe('uniquePeers', () => {
   it('keeps the order of first appearance and distinct nodes', () => {
     const peers = [peer('5.6.7.8:8333', 1), peer('1.2.3.4:8333', 1), peer('5.6.7.8:40000', 2)]
     expect(uniquePeers(peers).map((p) => p.addr)).toEqual(['5.6.7.8:40000', '1.2.3.4:8333'])
+  })
+
+  it('leaves out a mining pool’s block listener, which is not a node', () => {
+    const listener = { ...peer('5.6.7.8:40000', 0, true), subver: '/node-stratum/' }
+    const peers = [peer('1.2.3.4:8333', 10, false), listener]
+    expect(uniquePeers(peers)).toEqual([peers[0]])
+  })
+
+  it('still lists a node that shares its address with a pool’s block listener', () => {
+    // The listener must not take the address, whichever comes first and whatever its direction.
+    const node = peer('5.6.7.8:40001', 10, true)
+    const listener = { ...peer('5.6.7.8:8333', 0, false), subver: '/node-stratum/' }
+    expect(uniquePeers([listener, node])).toEqual([node])
+    expect(uniquePeers([node, listener])).toEqual([node])
+  })
+
+  it('keeps a node that connected at height 0 (it was syncing)', () => {
+    const peers = [peer('1.2.3.4:40000', 0, true)]
+    expect(uniquePeers(peers)).toEqual(peers)
   })
 
   it('drops connections to our own addresses (the local entry shows them)', () => {
