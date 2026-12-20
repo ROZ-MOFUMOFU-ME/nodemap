@@ -255,4 +255,4 @@ BCH: pzdsppue8uwc20x35psaqq8sgchkenr49c0qxzazxu
 
 ETC: 0xc664a0416c23b1b13a18e86cb5fdd1007be375ae
 
-MONA: MLEqE3vi11j4ZguMjkvMn5rUtze6kXbAzQ
+MONA: mona1qtyk2cl89wz3kl4kqa2jjku7948phqhcqt80g4z

@@ -131,7 +131,7 @@ const siteConfig: SiteConfig = {
       { coin: 'LTC', address: 'Lh96WZ7Rw9Wf4GDX2KXpzieneZFV5Xe5ou' },
       { coin: 'BCH', address: 'pzdsppue8uwc20x35psaqq8sgchkenr49c0qxzazxu' },
       { coin: 'ETC', address: '0xc664a0416c23b1b13a18e86cb5fdd1007be375ae' },
-      { coin: 'MONA', address: 'MLEqE3vi11j4ZguMjkvMn5rUtze6kXbAzQ' },
+      { coin: 'MONA', address: 'mona1qtyk2cl89wz3kl4kqa2jjku7948phqhcqt80g4z' },
     ],
   },
 
