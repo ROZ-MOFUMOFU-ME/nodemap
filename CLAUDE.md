@@ -43,8 +43,9 @@ npm run format:check && npm run typecheck && npm run lint && npm test && npm run
 ## Configuration (`.env`)
 
 `DAEMON_RPC_HOST` / `PORT` / `USERNAME` / `PASSWORD` / `SSL` / `TIMEOUT`, `IPINFO_TOKEN`,
-`DNS_SERVERS`, `CACHE_REFRESH_INTERVAL`, `PORT`, `VITE_DEV_PORT`, and `VITE_CARTO_API_KEY`
-(client-side; Vite bakes it into the bundle at build time). See the README for details.
+`DNS_SERVERS`, `NODE_ADDRESS` (the local node's public name: its A/AAAA records are the node's own
+rows), `CACHE_REFRESH_INTERVAL`, `PORT`, `VITE_DEV_PORT`, and `VITE_CARTO_API_KEY` (client-side;
+Vite bakes it into the bundle at build time). See the README for details.
 
 ## Implementation notes / gotchas
 

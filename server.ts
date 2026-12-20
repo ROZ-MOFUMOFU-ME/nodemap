@@ -457,6 +457,46 @@ function uniquePeers(peers: PeerInfo[], ownAddresses: string[] = []): PeerInfo[]
   return [...byAddress.values()]
 }
 
+// NODE_ADDRESS is our own node's public name, with its P2P port where the daemon does not report
+// one: "node.example.org" or "node.example.org:8333".
+function parseNodeAddress(value = ''): { name: string; port?: number } {
+  const match = /^([a-z0-9.-]+)(?::(\d+))?$/i.exec(value.trim())
+  if (!match) {
+    if (value.trim()) console.warn('NODE_ADDRESS is not a name or name:port, so it is not used')
+    return { name: '' }
+  }
+  return { name: match[1], port: match[2] ? Number(match[2]) : undefined }
+}
+const nodeAddress = parseNodeAddress(process.env.NODE_ADDRESS)
+
+// Its A and AAAA records. A lookup that fails keeps the last answer; only "no such record" empties it.
+const nodeRecords: [string[], string[]] = [[], []]
+async function resolveNodeName(): Promise<string[]> {
+  if (!nodeAddress.name) return []
+  const answers = await Promise.allSettled([
+    dnsPromises.resolve4(nodeAddress.name),
+    dnsPromises.resolve6(nodeAddress.name),
+  ])
+  answers.forEach((answer, i) => {
+    if (answer.status === 'fulfilled') nodeRecords[i] = answer.value
+    else if (['ENOTFOUND', 'ENODATA'].includes(answer.reason?.code)) nodeRecords[i] = []
+  })
+  return nodeRecords.flat()
+}
+
+// The entries of our own node, one per address: those of its public name first, then what the
+// daemon reports besides them. Old daemons need the name to show both address families, and the
+// port with it: getinfo has a single address and no P2P port.
+function ownAddresses(named: string[], reported: LocalAddress[], port?: number): LocalAddress[] {
+  const all = [
+    ...named.map((address) => ({ address, port: port ?? reported[0]?.port })),
+    ...reported.map((addr) => ({ ...addr, port: port ?? addr.port })),
+  ]
+  const key = (addr: LocalAddress): string => normalizeIp(extractIp(addr.address))
+  // getnetworkinfo may list an address once per port: show it once.
+  return all.filter((addr, i) => all.findIndex((a) => key(a) === key(addr)) === i)
+}
+
 // "v0.8.9.9-95338c8-dirty" -> "0.8.9.9"; 80600 (CLIENT_VERSION) -> "0.8.6".
 function plainVersion(version: string | number): string {
   if (typeof version === 'number') {
@@ -529,10 +569,13 @@ async function updatePeerLocations(): Promise<void> {
       return
     }
 
-    const ownAddresses = networkInfo.localaddresses.map((addr) => addr.address)
+    const own = ownAddresses(await resolveNodeName(), networkInfo.localaddresses, nodeAddress.port)
     const selfAgent = ownUserAgent(networkInfo, peers)
     const peerLocations = await mapWithConcurrency(
-      uniquePeers(peers, ownAddresses),
+      uniquePeers(
+        peers,
+        own.map((addr) => addr.address),
+      ),
       PEER_LOOKUP_CONCURRENCY,
       async (peer): Promise<NodeLocation | null> => {
         const fullAddr = peer.addr
@@ -561,18 +604,11 @@ async function updatePeerLocations(): Promise<void> {
     )
 
     const localAddresses = await mapWithConcurrency(
-      // getnetworkinfo may list an address once per port: show it once.
-      networkInfo.localaddresses.filter(
-        (addr, i, all) =>
-          all.findIndex(
-            (a) => normalizeIp(extractIp(a.address)) === normalizeIp(extractIp(addr.address)),
-          ) === i,
-      ),
+      own,
       PEER_LOOKUP_CONCURRENCY,
       async (addr): Promise<NodeLocation | null> => {
-        const fullAddr = addr.address.includes(':')
-          ? `[${addr.address}]:${addr.port}`
-          : `${addr.address}:${addr.port}`
+        const host = addr.address.includes(':') ? `[${addr.address}]` : addr.address
+        const fullAddr = addr.port ? `${host}:${addr.port}` : host
 
         const ip = extractIp(addr.address)
         if (!isValidIp(ip)) {
@@ -581,7 +617,7 @@ async function updatePeerLocations(): Promise<void> {
         }
 
         const geoInfo = (await getGeoLocation(ip)) ?? {}
-        const hostname = (await reverseDnsLookup(ip)) || geoInfo.hostname || ''
+        const hostname = nodeAddress.name || (await reverseDnsLookup(ip)) || geoInfo.hostname || ''
         const orgInfo = formatOrg(geoInfo.org)
         return {
           ip: fullAddr,
@@ -696,4 +732,6 @@ export {
   updatePeerLocations,
   uniquePeers,
   ownUserAgent,
+  ownAddresses,
+  parseNodeAddress,
 }

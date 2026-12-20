@@ -25,6 +25,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `NODE_ADDRESS` in `.env`: the local node's public name, such as `node.example.org:8333`. The
+  node is listed under this name at the addresses of its A and AAAA records. Until now its name
+  came from reverse DNS, which many hosts have for IPv4 only or not at all, and a daemon without
+  `getnetworkinfo` had a single row, with the RPC port in place of the P2P port.
 - `map.marker` in `site.config.ts` accepts optional `shadowUrl`, `shadowSize` and
   `shadowAnchor`, for pins drawn in the classic Leaflet shape with its shadow.
 

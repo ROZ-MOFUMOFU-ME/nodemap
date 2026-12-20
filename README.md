@@ -83,6 +83,11 @@ To install Node Map, follow these steps:
    # Leave empty to use only the system resolver.
    DNS_SERVERS=1.1.1.1,8.8.8.8
 
+   # This node's public name, with its P2P port if the daemon cannot report it
+   # (node.example.org or node.example.org:8333). The name's A and AAAA records are
+   # shown as this node, under this name. Leave empty to show what the daemon reports.
+   NODE_ADDRESS=
+
    # Interval to update data
    CACHE_REFRESH_INTERVAL=3600000
 
